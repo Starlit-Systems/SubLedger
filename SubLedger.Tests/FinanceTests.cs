@@ -162,7 +162,9 @@ public class FinanceTests
             new() { Kind = LedgerEntryKind.HistoricalDay, BusinessDate = Start, AmountGil = 5 },
         ];
 
-        var lines = LedgerExport.CostsCsv(costs, context).Split("\r\n", StringSplitOptions.RemoveEmptyEntries);
+        var end = Start.AddDays(1);
+        var report = LedgerReports.Build([], costs, Utc, new DateRange(Start, end), PeriodGrouping.Day, end);
+        var lines = LedgerExport.CostsCsv(report, context).Split("\r\n", StringSplitOptions.RemoveEmptyEntries);
 
         Assert.Equal(3, lines.Length);
         Assert.Equal("2026-05-01,investment,Submarine parts,4 x Shark-class Hull,16000000,Starlit", lines[1]);

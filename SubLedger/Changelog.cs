@@ -10,6 +10,10 @@ internal static class Changelog
 {
     public static readonly IReadOnlyList<ChangelogEntry> Entries =
     [
+        new("0.8.1.0", new DateOnly(2026, 11, 28),
+        [
+            "CSV and JSON farming exports now match the Reports page by counting each Free Company's expenses from its own farming start",
+        ]),
         new("0.8.0.0", new DateOnly(2026, 11, 26),
         [
             "Ignore a Free Company under Settings, General: for one whose submarines you run to help out rather than to earn for yourself",

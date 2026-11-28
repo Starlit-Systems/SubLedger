@@ -178,6 +178,7 @@ public sealed record RangeReport
 
     /// <summary>Income after running costs.</summary>
     public long NetGil => TotalGil - RunningCostsGil;
+    public IReadOnlyList<LedgerEntry> Costs { get; init; } = [];
     public IReadOnlyList<PeriodTotal> Periods { get; init; } = [];
     public IReadOnlyList<GroupStats> BySubmarine { get; init; } = [];
     public IReadOnlyList<GroupStats> ByRoute { get; init; } = [];
@@ -220,7 +221,8 @@ public static class LedgerReports
         var recordedInCovered = covered is { } c ? days.Count(d => c.Contains(d.Date)) : 0;
         var incomes = days.Select(d => d.IncomeGil).Order().ToList();
         var captured = days.Where(d => d.Voyages > 0).Sum(d => d.CapturedGil);
-        var (runningCosts, invested) = FinanceAnalytics.InRange(entries, range, fcs);
+        var costs = entries.Where(e => !e.Deleted && ExpenseCategories.IsCost(e.Kind)
+            && fcs.Includes(e.FcId) && range.Contains(e.BusinessDate)).OrderBy(e => e.BusinessDate).ToList();
 
         return new RangeReport
         {
@@ -239,8 +241,9 @@ public static class LedgerReports
             BestDay = days.MaxBy(d => d.IncomeGil),
             WorstDay = days.MinBy(d => d.IncomeGil),
             ManualGil = total - captured,
-            RunningCostsGil = runningCosts,
-            InvestedGil = invested,
+            RunningCostsGil = costs.Where(e => e.Kind == LedgerEntryKind.Expense).Sum(e => e.AmountGil),
+            InvestedGil = costs.Where(e => e.Kind == LedgerEntryKind.Investment).Sum(e => e.AmountGil),
+            Costs = costs,
             Periods = Periods(allDays, range, covered, grouping),
             BySubmarine = LedgerAnalytics.BySubmarine(inRange, fcs),
             ByRoute = LedgerAnalytics.ByRoute(inRange, fcs),

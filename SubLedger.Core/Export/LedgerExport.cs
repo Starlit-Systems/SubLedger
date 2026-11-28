@@ -103,11 +103,11 @@ public static class LedgerExport
     }
 
     /// <summary>One row per expense or investment.</summary>
-    public static string CostsCsv(IEnumerable<LedgerEntry> entries, ExportContext context)
+    public static string CostsCsv(RangeReport report, ExportContext context)
     {
         var sb = new StringBuilder();
         Row(sb, "date", "type", "category", "description", "amount_gil", "free_company");
-        foreach (var e in entries.Where(e => !e.Deleted && ExpenseCategories.IsCost(e.Kind)).OrderBy(e => e.BusinessDate))
+        foreach (var e in report.Costs)
         {
             Row(sb,
                 Day(e.BusinessDate),
@@ -127,8 +127,7 @@ public static class LedgerExport
         IEnumerable<Voyage> voyages,
         SortedDictionary<DateOnly, DayTotal> days,
         ExportContext context,
-        DateTimeOffset generatedAt,
-        IEnumerable<LedgerEntry>? costs = null)
+        DateTimeOffset generatedAt)
     {
         var document = new
         {
@@ -157,7 +156,7 @@ public static class LedgerExport
                 investedGil = report.InvestedGil,
                 netAfterRunningCostsGil = report.NetGil,
             },
-            costs = (costs ?? []).Where(e => !e.Deleted && ExpenseCategories.IsCost(e.Kind) && report.Range.Contains(e.BusinessDate)).OrderBy(e => e.BusinessDate).Select(e => new
+            costs = report.Costs.Select(e => new
             {
                 date = Day(e.BusinessDate),
                 type = e.Kind == LedgerEntryKind.Investment ? "investment" : "running cost",

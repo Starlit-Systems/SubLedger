@@ -1,4 +1,6 @@
+using System.Text.Json;
 using SubLedger.Core.Analytics;
+using SubLedger.Core.Export;
 using SubLedger.Core.Model;
 
 namespace SubLedger.Tests;
@@ -117,5 +119,35 @@ public class FarmingTests
         var report = LedgerReports.Build(Fleet, entries, Utc, new DateRange(new DateOnly(2026, 5, 1), Today), PeriodGrouping.Day, Today, farming: farming);
 
         Assert.Equal(100_000 + 120_000 + 100_000 + 150_000 + 100_000 + 150_000, report.TotalGil);
+    }
+
+    [Theory]
+    [InlineData(FarmingStart.FirstSubmarine, RangePreset.FarmingFirstSub)]
+    [InlineData(FarmingStart.WholeFleet, RangePreset.FarmingAllSubs)]
+    public void Farming_exports_use_each_companys_start_for_expenses(FarmingStart rule, RangePreset preset)
+    {
+        Voyage[] voyages = [.. Fleet, V(15, 90_000, 1, "OJ", fc: 2)];
+        LedgerEntry[] entries =
+        [
+            new() { Kind = LedgerEntryKind.Expense, FcId = 1, BusinessDate = new DateOnly(2026, 5, 12), AmountGil = 30_000 },
+            new() { Kind = LedgerEntryKind.Expense, FcId = 2, BusinessDate = new DateOnly(2026, 5, 12), AmountGil = 500_000 },
+            new() { Kind = LedgerEntryKind.Investment, FcId = 2, BusinessDate = new DateOnly(2026, 5, 15), AmountGil = 90_000 },
+        ];
+        var context = new ExportContext(Utc, new Dictionary<ulong, string> { [1] = "First FC", [2] = "Second FC" }, new FakeSectors(), "1");
+        var farming = FarmingPeriod.Detect(voyages, Utc, Routes, rule);
+        var range = RangePresets.Resolve(preset, Today, farming.FirstFor(FcFilter.All));
+        var report = LedgerReports.Build(voyages, entries, Utc, range, PeriodGrouping.Day, Today, farming: farming);
+
+        var csv = LedgerExport.CostsCsv(report, context).Split("\r\n", StringSplitOptions.RemoveEmptyEntries);
+        Assert.Equal(3, csv.Length);
+        Assert.Equal("2026-05-12,running cost,,,30000,First FC", csv[1]);
+        Assert.Equal("2026-05-15,investment,,,90000,Second FC", csv[2]);
+
+        using var json = JsonDocument.Parse(LedgerExport.Json(report, [], [], context, DateTimeOffset.UnixEpoch));
+        var summary = json.RootElement.GetProperty("summary");
+        Assert.Equal(30_000, summary.GetProperty("runningCostsGil").GetInt64());
+        Assert.Equal(90_000, summary.GetProperty("investedGil").GetInt64());
+        var amounts = json.RootElement.GetProperty("costs").EnumerateArray().Select(e => e.GetProperty("amountGil").GetInt64());
+        Assert.Equal([30_000L, 90_000L], amounts);
     }
 }

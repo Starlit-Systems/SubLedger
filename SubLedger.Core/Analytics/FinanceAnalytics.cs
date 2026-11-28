@@ -134,21 +134,4 @@ public static class FinanceAnalytics
             ByCategory = byCategory,
         };
     }
-
-    /// <summary>Spending dated inside a range.</summary>
-    public static (long RunningCosts, long Invested) InRange(IEnumerable<LedgerEntry> entries, DateRange range, FcFilter fcs = default)
-    {
-        long running = 0, invested = 0;
-        foreach (var e in entries)
-        {
-            if (e.Deleted || !fcs.Includes(e.FcId) || !range.Contains(e.BusinessDate))
-                continue;
-            if (e.Kind == LedgerEntryKind.Expense)
-                running += e.AmountGil;
-            else if (e.Kind == LedgerEntryKind.Investment)
-                invested += e.AmountGil;
-        }
-
-        return (running, invested);
-    }
 }

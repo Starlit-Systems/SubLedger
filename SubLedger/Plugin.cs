@@ -302,7 +302,7 @@ public sealed class Plugin : IDalamudPlugin
     private static string ExportName(DateRange range, string suffix)
         => $"SubLedger {range.From:yyyy-MM-dd} to {range.To:yyyy-MM-dd} {suffix}";
 
-    /// <summary>Writes the period's voyages, items and daily totals as three spreadsheet files.</summary>
+    /// <summary>Writes the period's voyages, items, daily totals and expenses as spreadsheet files.</summary>
     public void ExportCsv(RangeReport report, IReadOnlyList<Voyage> voyages, SortedDictionary<DateOnly, DayTotal> days)
         => RunExport("Export spreadsheets", () =>
         {
@@ -312,12 +312,12 @@ public sealed class Plugin : IDalamudPlugin
             File.WriteAllText(Path.Combine(ExportDirectory, ExportName(report.Range, "voyages.csv")), LedgerExport.VoyagesCsv(voyages, context), utf8);
             File.WriteAllText(Path.Combine(ExportDirectory, ExportName(report.Range, "items.csv")), LedgerExport.LootCsv(voyages, context), utf8);
             File.WriteAllText(Path.Combine(ExportDirectory, ExportName(report.Range, "daily.csv")), LedgerExport.DailyCsv(days, report.Range), utf8);
-            var scope = Scope;
-            var costs = Counted().Entries.Where(e => ExpenseCategories.IsCost(e.Kind) && report.Range.Contains(e.BusinessDate) && scope.Includes(e.FcId)).ToList();
-            if (costs.Count == 0)
+            var expensesPath = Path.Combine(ExportDirectory, ExportName(report.Range, "expenses.csv"));
+            if (report.Costs.Count == 0 && !File.Exists(expensesPath))
                 return $"Three spreadsheet files written to {ExportDirectory}";
 
-            File.WriteAllText(Path.Combine(ExportDirectory, ExportName(report.Range, "expenses.csv")), LedgerExport.CostsCsv(costs, context), utf8);
+            // A previous export for the same dates may have used a different filter.
+            File.WriteAllText(expensesPath, LedgerExport.CostsCsv(report, context), utf8);
             return $"Four spreadsheet files written to {ExportDirectory}";
         });
 
@@ -326,9 +326,7 @@ public sealed class Plugin : IDalamudPlugin
         => RunExport("Export data file", () =>
         {
             var name = ExportName(report.Range, "data.json");
-            var scope = Scope;
-            var costs = Counted().Entries.Where(e => scope.Includes(e.FcId));
-            File.WriteAllText(Path.Combine(ExportDirectory, name), LedgerExport.Json(report, voyages, days, NewExportContext(), DateTimeOffset.UtcNow, costs), new UTF8Encoding(false));
+            File.WriteAllText(Path.Combine(ExportDirectory, name), LedgerExport.Json(report, voyages, days, NewExportContext(), DateTimeOffset.UtcNow), new UTF8Encoding(false));
             return $"{name} written to {ExportDirectory}";
         });
 
